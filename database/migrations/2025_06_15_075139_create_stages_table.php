@@ -15,6 +15,7 @@ return new class extends Migration
             $table->id();
             $table->json('name');
             $table->integer('required_case_count');
+            $table->integer('Practical_Mark');
             $table->timestamps();
         });
     }

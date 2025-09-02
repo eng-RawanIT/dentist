@@ -146,13 +146,14 @@ Route::controller(ResourceController::class)->middleware(['auth:sanctum', 'role:
 
 //for multy auth
 Route::middleware('auth:sanctum')->group(function () {
-    Route::get('/view-all-patients', [AdminController::class, 'viewAllPatients'])->middleware('role:admin,AdmissionManager');
-    Route::post('/patient-information', [AdminController::class,'patientInfo'])->middleware('role:admin,AdmissionManager,RadiologyManager');
+    Route::get('/view-all-patients', [AdminController::class, 'viewAllPatients'])->middleware('role:admin,AdmissionManager,radiologyManager');    Route::post('/patient-information', [AdminController::class,'patientInfo'])->middleware('role:admin,AdmissionManager,RadiologyManager');
     Route::get('/view-all-students', [AdminController::class,'viewAllStudents'])->middleware('role:admin,AdmissionManager');
     Route::post('/supervisor-scan-Qrcode', [SupervisorController::class, 'handleScannedQRCode'])->middleware('role:supervisor,doctor');
     Route::post('/evaluate-session', [SupervisorController::class, 'evaluateSession'])->middleware('role:supervisor,doctor');
-    Route::post('/show-educational-contents' ,[StudentController::class, 'showContent'])->middleware('role:dentalStudent,doctor');
-    Route::post('/show-educational-contents-bystage' ,[StudentController::class, 'showEducationalContentByStage'])->middleware('role:dentalStudent,doctor');
+    Route::post('/show-educational-contents' ,[StudentController::class, 'showContent'])->middleware('role:dentalStudent,doctor,supervisor');
+    Route::post('/show-educational-contents-bystage' ,[StudentController::class, 'showEducationalContentByStage'])->middleware('role:dentalStudent,doctor,supervisor');
+    Route::post('/patient-info' ,[StudentController::class, 'viewPatientInfo'])->middleware('role:dentalStudent,doctor,supervisor');
+
 });
 
 ////DOCROT

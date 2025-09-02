@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->string('resource_name');
             $table->enum('category', ['Books_and_References', 'Paper_lectures', 'Medical_instruments','General']);
-            $table->foreignId('owner_student_id')->constrained('users')->onDelete('cascade');
+            $table->foreignId('owner_student_id')->constrained('students')->onDelete('cascade');
             $table->date('loan_start_date')->nullable();
             $table->date('loan_end_date')->nullable();
             $table->enum('status', ['available', 'booked'])->default('available');

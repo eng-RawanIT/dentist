@@ -179,7 +179,7 @@ class SupervisorController extends Controller
     {
         $session = Session::with([
             'images',
-            'appointment.request.patient.user', //here
+            'appointment.request.patient.user',
             'appointment.request.stage',
             'appointment.student.user',
         ])->findOrFail($sessionId);
@@ -188,7 +188,8 @@ class SupervisorController extends Controller
             'student_name' => $session->appointment->student->user->name['en'],
             'student_image' => $session->appointment->student->profile_image_url,
             'stage' => $session->appointment->request->stage->name['en'] ?? 'N/A',
-            'patient_name' => $session->appointment->request->patient->user->name ?? 'N/A', //here
+            'patient_name' => $session->appointment->request->patient->user->name ?? 'N/A',
+            'patient_id' => $session->appointment->request->patient->id,
             'description' => $session->description['en'],
             'radiology_image' => $session->appointment->request->radiologyImages()->first()?->image_url,
             'before_images' => $session->images->where('type', 'before-treatment')->pluck('image_url'),
@@ -199,7 +200,6 @@ class SupervisorController extends Controller
     private function handleDoctorView($studentId, $sessionId)
     {
         $session = Session::with('appointment.request.stage')->findOrFail($sessionId);
-
         $appointment = $session->appointment;
         $request = $appointment?->request;
         $stage = $request?->stage;
@@ -207,32 +207,47 @@ class SupervisorController extends Controller
         if (!$appointment || !$request || !$stage) {
             return response()->json(['message' => 'Stage not found for the session'], 404);
         }
+
         $stageId = $stage->id;
-        $patientName = optional($appointment->request->patient->user)->name; //here
-        $supervisorComments = $session->supervisor_comments;
-        $evaluationScore = $session->evaluation_score;
+
         $student = Student::with('user')->where('user_id', $studentId)->first();
         if (!$student || !$student->user) {
             return response()->json(['message' => 'Student not found'], 404);
         }
-        $lastAppointmentDate = Appointment::where('student_id', $studentId)
-            ->whereHas('request', function ($q) use ($stageId) {
-                $q->where('stage_id', $stageId);
-            })
-            ->latest('date')
-            ->value('date');
 
-        return response()->json([
-            'student_id' => (int) $studentId,
-            'stage_id' => $stageId,
-            'stage_name' => $stage->name['en'],
-            'student_name' => $student->user->name['en'],
-            'student_image' => $student->profile_image_url,
-            'evaluation_score' => $evaluationScore,
-            'supervisor_comments' => $supervisorComments,
-            'patient_name' => $patientName,
-            'appointment_date' => $lastAppointmentDate,
-        ]);
+        $sessions = Session::with([
+            'appointment.request.stage',
+            'appointment.request.patient.user'
+        ])
+            ->whereHas('appointment.request', function ($q) use ($studentId, $stageId) {
+                $q->where('student_id', $studentId)
+                    ->where('stage_id', $stageId);
+            })
+            ->get();
+
+        if ($sessions->isEmpty()) {
+            return response()->json(['message' => 'No sessions found for this student in the given stage'], 404);
+        }
+
+        $data = $sessions->map(function ($session) use ($student, $stage) {
+            $appointment = $session->appointment;
+            $request = $appointment?->request;
+
+            return [
+                'student_id' => (int) $student->id,
+                'session_id'=>$session->id,
+                'stage_id' => $stage->id,
+                'stage_name' => $stage->name['en'] ?? null,
+                'student_name' => $student->user->name['en'],
+                'student_image' => $student->profile_image_url,
+                'evaluation_score' => $session->evaluation_score,
+                'supervisor_comments' => $session->supervisor_comments,
+                'patient_name' => optional($request?->patient?->user)->name,
+                'appointment_date' => $appointment?->date,
+            ];
+        });
+
+        return response()->json($data);
     }
 
     public function doctorViewCase($sessionId)
@@ -240,7 +255,7 @@ class SupervisorController extends Controller
         $user = Auth::user();
         $session = Session::with([
             'images',
-            'appointment.request.patient.user', //here
+            'appointment.request.patient.user',
             'appointment.request.stage',
             'appointment.student.user',
         ])->findOrFail($sessionId);
@@ -249,13 +264,15 @@ class SupervisorController extends Controller
             'student_name' => $session->appointment->student->user->name['en'],
             'student_image' => $session->appointment->student->profile_image_url,
             'stage' => $session->appointment->request->stage->name['en'] ?? 'N/A',
-            'patient_name' => $session->appointment->request->patient->user->name ?? 'N/A', //here
+            'patient_name' => $session->appointment->request->patient->user->name ?? 'N/A',
+            'patient_id' => $session->appointment->request->patient->id,
             'description' => $session->description['en'],
             'radiology_image' => $session->appointment->request->radiologyImages()->first()?->image_url,
             'before_images' => $session->images->where('type', 'before-treatment')->pluck('image_url'),
             'after_images' => $session->images->where('type', 'after-treatment')->pluck('image_url'),
         ]);
     }
+
 ///evaluate
     public function evaluateSession(Request $request)
     {
@@ -267,27 +284,40 @@ class SupervisorController extends Controller
         ]);
 
         $user = Auth::user();
-
         $session = Session::findOrFail($request->session_id);
-
+        $appointment = Appointment::findOrFail($session->appointment_id);
+        $student = Student::findOrFail($appointment->student_id);
+        $stage = $appointment->request->stage;
+        if (!$stage) {
+            return response()->json([
+                'message' => 'Stage not found for this appointment request.'
+            ], 404);
+        }
+        $sessionMaxMark = $stage->Practical_Mark / $stage->required_case_count;
+        if ($request->evaluation_score > $sessionMaxMark) {
+            return response()->json([
+                'message' => "The maximum allowed score for this session is $sessionMaxMark.",
+            ], 422);
+        }
         $session->update([
             'evaluation_score' => $request->evaluation_score,
             'supervisor_comments' => $request->supervisor_comments,
             'is_archived' => $request->is_archived,
             'supervisor_id' => $user->id,
         ]);
-
-        $appointment = Appointment::find($session->appointment_id);
-        $student = Student::find($appointment->student_id);
-
         $this->notificationService->notifyUser(
-            $student->user->id ,
-            "evaluated succussfully",
-            "your supervisor : $user->name evaluate your internship",
+            $student->user->id,
+            "evaluated successfully",
+            "your supervisor : $user->name evaluated your internship",
         );
 
-        return response()->json(['message' => 'Session evaluated and archived status updated successfully.']);
+        return response()->json([
+            'message' => 'Session evaluated and archived status updated successfully.',
+            'given_score' =>(int) $request->evaluation_score,
+            'max_allowed_score' => $sessionMaxMark,
+        ]);
     }
+
 //////الحضور والغياب
     public function getStudentsForPracticalSchedule(Request $request)
     {

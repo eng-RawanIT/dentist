@@ -10,6 +10,7 @@ use App\Models\Stage;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use App\Services\NotificationService;
 use Illuminate\Support\Facades\DB;
 
 class AdmissionController extends Controller
@@ -94,8 +95,8 @@ class AdmissionController extends Controller
         // Calculate patient's age from birthdate
         $age = $patient->birthdate ? Carbon::parse($patient->birthdate)->age : null;
 
-        $radiologyImages = $patient->radiologyImages->map(fn($image) => [
-            'url' => asset('storage/' . $image->image_url),
+        $radiologyImages = $req->radiologyImages->map(fn($image) => [
+            'url' => asset($image->image_url),
             'type' => $image->type,
         ]);
 
@@ -112,7 +113,6 @@ class AdmissionController extends Controller
             'radiology_images' => $radiologyImages,
         ]);
     }
-
     public function allStages()
     {
         $stages = PracticalSchedule::all()->map(function ($s) {

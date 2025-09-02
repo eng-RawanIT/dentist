@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\AvailableAppointment;
 use App\Models\MedicationImage;
 use App\Models\Patient;
+use App\Services\NotificationService;
 use App\Models\PatientRequest;
 use App\Models\PracticalSchedule;
 use App\Models\ReInternship;
