@@ -102,6 +102,7 @@ class AdmissionController extends Controller
 
         return response()->json([
             'status' => 'success',
+            'request_status' => $req->status,
             'patient' => [
                 'name' => $user->name,
                 'phone' => $user->phone_number,

@@ -21,7 +21,7 @@ return new class extends Migration
                 ->constrained('stages')
                 ->onDelete('cascade');
             $table->enum('status',['under processing','processed']);
-            $table->boolean('complete');
+            $table->boolean('complete')->default(0);
             $table->timestamps();
         });
     }
