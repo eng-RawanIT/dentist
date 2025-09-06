@@ -13,7 +13,6 @@ class StudentDistributionService
         $students = Student::with('user')
             ->where('year', $year)
             ->get()
-            ->sortBy(fn($s) => $s->user->name['en'])
             ->values();
         $schedules = PracticalSchedule::where('year', $year)->get();
 
@@ -21,7 +20,7 @@ class StudentDistributionService
             return ['success' => false, 'message' => "No schedules found for {$year}."];
         }
 
-        $groupSize = 20;
+        $groupSize = 10;
         $groupNumber = 1;
         $studentIndex = 0;
 

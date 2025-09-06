@@ -3,6 +3,8 @@
 namespace Database\Seeders;
 
 // use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use Database\Factories\DataFactory;
+use Database\Factories\UserFactory;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -11,22 +13,24 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
 
+      //  DB::table('practical_schedule_students')->truncate();
+
         $this->call([
-            RoleSeeder::class,
-            UserSeeder::class,
-            DiseaseSeeder::class,
-            StageSeeder::class,
-            BasicTablesSeeder::class,
-            EducationalContentsSeeder::class,
-            ResourceSeeder::class,
-            StudentSeeder::class
+//            BasicSeeder::class,
+            EducationalContentSeeder::class
         ]);
 
-        // \App\Models\User::factory(10)->create();
+//       $Userfactory = new UserFactory();
+//        $Userfactory->createUsersAndPatients(50);
+//        $Userfactory->createUsersAndStudents();
+//        $Userfactory->createUsersWithSupervisorRole(30);
+//        $Userfactory->createUsersWithDoctorRole(20);
 
-        // \App\Models\User::factory()->create([
-        //     'name' => 'Test User',
-        //     'email' => 'test@example.com',
-        // ]);
+//        $Datafactory = new DataFactory();
+//        $Datafactory->assignRandomDiseasesToPatients();
+//        $Datafactory->createResources(30);
+//
+
+
     }
 }

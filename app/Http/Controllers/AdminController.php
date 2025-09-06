@@ -95,7 +95,7 @@ class AdminController extends Controller
                         'phone_number' => $student->user->phone_number,
                         'national_number' => $student->user->national_number,
                         'year'=> __('student_year.' . $student->year, [], 'en'),
-                        'profile_image_url'=> $student->profile_image_url,
+                        'profile_image_url'=> '/storage/'.$student->profile_image_url,
                         ]
                     ]);
             }
@@ -262,8 +262,8 @@ class AdminController extends Controller
 
     public function viewAllPatients()
     {
-        $patients = Patient::paginate(10)
-            ->through(function ($patient) {
+        $patients = Patient::get()
+            ->map(function ($patient) {
                 return [
                     'id' => $patient->id,
                     'name' => $patient->user->name,
@@ -305,29 +305,23 @@ class AdminController extends Controller
             'height' => $patient->height,
             'diseases' => $patient->diseases->select('name'),
             'madicines' => optional($patient->medications->select('image_url')),
-            'x-ray_images' => optional($xrayImages)
+            'x-ray_images' => optional('/storage/'.$xrayImages)
         ]);
     }
 
-    public function viewAllStudents()
-    {
-        $students = Student::paginate(10)
-            ->through(function ($student) {
-                return [
-                    'student_id' => $student->id,
+    public function viewAllStudents() {
+        $students = Student::get()
+            ->map(function ($student) {
+                return [ 'student_id' => $student->id,
                     'user_id' => $student->user->id,
                     'name' => $student->user->name['en'],
-                    'profile_image' => $student->profile_image_url,
+                    'profile_image' =>'/storage/'.$student->profile_image_url,
                     'phone_number' => optional($student->user)->phone_number ?? null,
-                    'year' =>$student->year,
-                ];
-            });
-
-        return response()->json([
-            'status' => 'success',
-            'students' => $students
-        ]);
+                    'year' =>$student->year, ]; });
+        return response()->json([ 'status' => 'success',
+            'students' => $students ]);
     }
+
 
     public function viewAllSupervisors()
     {

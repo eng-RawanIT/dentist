@@ -186,6 +186,7 @@ class PatientController extends Controller
             $existingAppointment = $latestRequest->appointments->first();
             if ($existingAppointment) {
                 return response()->json([
+                    'id' => 3,
                     'status' => 'This is not the first appointment , its the same student.',
                     'stage_id' => $stageId,
                     'student_id' => $existingAppointment->student_id,
@@ -253,6 +254,7 @@ class PatientController extends Controller
             ]);
         }
     }
+
 
 
     public function viewAvailableAppointments(Request $request)
@@ -342,7 +344,8 @@ class PatientController extends Controller
             'request_id' => $patient->patientRequests()
                 ->where('stage_id', $available->stage_id)
                 ->where('status', 'processed')
-                ->latest()->value('id'), // link to request if exists
+                ->orderByDesc('id')
+                ->value('id'), // link to request if exists
         ]);
 
         $this->notificationService->notifyUser(

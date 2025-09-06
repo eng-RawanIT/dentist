@@ -186,12 +186,12 @@ class SupervisorController extends Controller
 
         return response()->json([
             'student_name' => $session->appointment->student->user->name['en'],
-            'student_image' => $session->appointment->student->profile_image_url,
+            'student_image' =>'/storage/student_profiles/'. $session->appointment->student->profile_image_url,
             'stage' => $session->appointment->request->stage->name['en'] ?? 'N/A',
             'patient_name' => $session->appointment->request->patient->user->name ?? 'N/A',
             'patient_id' => $session->appointment->request->patient->id,
             'description' => $session->description['en'],
-            'radiology_image' => $session->appointment->request->radiologyImages()->first()?->image_url,
+            'radiology_image' => '/storage/'.$session->appointment->request->radiologyImages()->first()?->image_url,
             'before_images' => $session->images->where('type', 'before-treatment')->pluck('image_url'),
             'after_images' => $session->images->where('type', 'after-treatment')->pluck('image_url'),
         ]);
@@ -239,7 +239,7 @@ class SupervisorController extends Controller
                 'stage_id' => $stage->id,
                 'stage_name' => $stage->name['en'] ?? null,
                 'student_name' => $student->user->name['en'],
-                'student_image' => $student->profile_image_url,
+                'student_image' => '/storage/student_profiles/'.$student->profile_image_url,
                 'evaluation_score' => $session->evaluation_score,
                 'supervisor_comments' => $session->supervisor_comments,
                 'patient_name' => optional($request?->patient?->user)->name,
@@ -262,12 +262,12 @@ class SupervisorController extends Controller
 
         return response()->json([
             'student_name' => $session->appointment->student->user->name['en'],
-            'student_image' => $session->appointment->student->profile_image_url,
+            'student_image' => '/storage/student_profiles/'.$session->appointment->student->profile_image_url,
             'stage' => $session->appointment->request->stage->name['en'] ?? 'N/A',
             'patient_name' => $session->appointment->request->patient->user->name ?? 'N/A',
             'patient_id' => $session->appointment->request->patient->id,
             'description' => $session->description['en'],
-            'radiology_image' => $session->appointment->request->radiologyImages()->first()?->image_url,
+            'radiology_image' => '/storage/'.$session->appointment->request->radiologyImages()->first()?->image_url,
             'before_images' => $session->images->where('type', 'before-treatment')->pluck('image_url'),
             'after_images' => $session->images->where('type', 'after-treatment')->pluck('image_url'),
         ]);

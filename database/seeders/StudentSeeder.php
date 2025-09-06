@@ -7,50 +7,52 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
+use Faker\Factory as Faker;
 
 class StudentSeeder extends Seeder
 {
     public function run(): void
     {
+        $faker = Faker::create();
         $studentsFourth = [];
         $studentsFifth = [];
 
         $now = Carbon::now();
 
-        // 1. إنشاء طلاب السنة الرابعة
-        for ($i = 1; $i <= 40; $i++) {
-            $userId = DB::table('users')->insertGetId([
-                'name' => json_encode([
-                    'en' => 'Fourth Student ' . $i,
-                    'ar' => 'طالب السنة الرابعة ' . $i
-                ]),
-                'phone_number' => '0999000' . str_pad($i, 3, '0', STR_PAD_LEFT),
-                'national_number' => '4444444' . str_pad($i, 3, '0', STR_PAD_LEFT),
-                'password' => Hash::make('password'),
-                'role_id' => 1,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-
-            $studentId = DB::table('students')->insertGetId([
-                'user_id' => $userId,
-                'year' => 'fourth-year',
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-
-            $studentsFourth[] = $studentId;
-        }
+//        // 1. إنشاء طلاب السنة الرابعة
+//        for ($i = 1; $i <= 170; $i++) {
+//            $userId = DB::table('users')->insertGetId([
+//                'name' => json_encode([
+//                    'en' => 'Fourth Student ' . $i,
+//                    'ar' => 'طالب السنة الرابعة ' . $i
+//                ]),
+//                'phone_number' => $faker->unique()->numerify('#########'),
+//                'national_number' =>$faker->unique()->numerify('###########'),
+//                'password' => Hash::make('password'),
+//                'role_id' => 1,
+//                'created_at' => $now,
+//                'updated_at' => $now,
+//            ]);
+//
+//            $studentId = DB::table('students')->insertGetId([
+//                'user_id' => $userId,
+//                'year' => 'fourth-year',
+//                'created_at' => $now,
+//                'updated_at' => $now,
+//            ]);
+//
+//            $studentsFourth[] = $studentId;
+//        }
 
         // 2. إنشاء طلاب السنة الخامسة
-        for ($i = 1; $i <= 40; $i++) {
+        for ($i = 1; $i <=170 ; $i++) {
             $userId = DB::table('users')->insertGetId([
                 'name' => json_encode([
                     'en' => 'Fifth Student ' . $i,
                     'ar' => 'طالب السنة الخامسة ' . $i
                 ]),
-                'phone_number' => '0888000' . str_pad($i, 3, '0', STR_PAD_LEFT),
-                'national_number' => '5555555' . str_pad($i, 3, '0', STR_PAD_LEFT),
+                'phone_number' =>$faker->unique()->numerify('#########'),
+                'national_number' => $faker->unique()->numerify('###########'),
                 'password' => Hash::make('password'),
                 'role_id' => 1,
                 'created_at' => $now,

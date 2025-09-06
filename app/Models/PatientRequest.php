@@ -25,7 +25,7 @@ class PatientRequest extends Model
 
     public function patient()
     {
-        return $this->hasOne(Patient::class , 'id');
+        return $this->belongsTo(Patient::class );
     }
 
     public function stage()

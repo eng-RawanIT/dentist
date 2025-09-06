@@ -22,43 +22,45 @@ class RadiologyController extends Controller
     public function uploadRadiologyImage(Request $request)
     {
         $request->validate([
-            'image' => 'required|image|mimes:jpg,jpeg,png|max:8192',
-            'type' => 'required|in:x-ray,real-image',
+            'image' => 'required|array',
+            'image.*' => 'required|image|mimes:jpg,jpeg,png|max:8192',
+            'type' => 'required|array',
+            'type.*' => 'required|in:x-ray,real-image',
             'patient_id' => 'required|exists:patients,id'
         ]);
-
-        $image = $request->file('image');
-        $extension = $image->getClientOriginalExtension(); //ex: jpg
 
         $req = PatientRequest::create([
             'patient_id' => $request->patient_id,
             'stage_id' => null,
-            'status' => 'under processing'
+            'status' => 'under processing',
         ]);
 
-        $admission = User::where('role_id',7)->first();
+        $admission = User::where('role_id', 7)->first();
         $this->notificationService->notifyUser(
-            $admission->id ,
+            $admission->id,
             "patient request",
             "there is a new patient request need to sort !!",
         );
 
-        $filename = 'requestId-' . $req->id . '-patientId-' . $request->patient_id . '.' . $extension;
-        $path = $image->storeAs('radiology', $filename, 'public');
+        $radiologyImages = [];
 
-        $radiologyImage = RadiologyImage::create([
-            'request_id' => $req->id,
-            'image_url' => $path,
-            'type' => $request->type,
-        ]);
+        foreach ($request->file('image') as $index => $image) {
+            $extension = $image->getClientOriginalExtension(); // ex: jpg
+            $filename = 'requestId-' . $req->id . '-patientId-' . $request->patient_id . '-' . $index . '.' . $extension;
+            $path = $image->storeAs('radiology', $filename, 'public');
+
+            $radiologyImages[] = RadiologyImage::create([
+                'request_id' => $req->id,
+                'image_url'  => $path,
+                'type'       => $request->type[$index], // match each image with its type
+            ]);
+        }
 
         return response()->json([
-            'message' => 'Radiology image uploaded successfully',
-            'url' => asset('storage/' . $path),
-            'data' => $radiologyImage,
+            'message' => 'Radiology images uploaded successfully',
+            'data'    => $radiologyImages,
         ]);
     }
-
     public function addPatient(AddPatientRequest $request)
     {
         $validated = $request->validated();

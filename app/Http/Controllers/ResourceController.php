@@ -141,7 +141,7 @@ class ResourceController extends Controller
                 'id' => $resource->id,
                 'resource_name' => $resource->resource_name,
                 'category' => $resource->category,
-                'image_path' => $resource->image_path,
+                'image_path' => '/storage/'.$resource->image_path,
                 'loan_start_date' => $resource->loan_start_date,
                 'loan_end_date' => $resource->loan_end_date,
                 'owner' => [

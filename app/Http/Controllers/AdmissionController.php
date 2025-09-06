@@ -111,7 +111,7 @@ class AdmissionController extends Controller
                 'weight' => $patient->weight,
                 'birthdate' => $patient->birthdate,
             ],
-            'radiology_images' => $radiologyImages,
+            'radiology_images' => '/storage/'. $radiologyImages,
         ]);
     }
     public function allStages()
@@ -119,7 +119,7 @@ class AdmissionController extends Controller
         $stages = PracticalSchedule::all()->map(function ($s) {
             return [
                 'stage_id' => $s->stage_id,
-                'name' => Stage::find($s->id)->name['en'],
+                'name' => Stage::find($s->stage_id)->name['en'],
             ];
         })->unique('stage_id');
 

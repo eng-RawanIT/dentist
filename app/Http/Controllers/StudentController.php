@@ -55,7 +55,7 @@ class StudentController extends Controller
         $matchingSchedule = PracticalSchedule::where('year',$student->year)
             ->where('days', $dayOfWeek)
             ->where('start_time', '<=', $parsedTime)
-            ->where('end_time', '>=', $parsedTime)
+            ->where('end_time', '>', $parsedTime)
             ->first();
 
         if (!$matchingSchedule) {
@@ -137,6 +137,33 @@ class StudentController extends Controller
             AvailableAppointment::where('student_id', $student->id)
                 ->where('date', $date)
                 ->delete();
+
+            // delete the booked appointments and notify the patient
+            $appointments = Appointment::where('student_id', $student->id)
+                ->where('date', $date)
+                ->whereDoesntHave('session')
+                ->with('request.patient.user')
+                ->get();
+
+            // Notify patients
+            foreach ($appointments as $appointment) {
+                $patientUser = $appointment->request->patient->user;
+                if ($patientUser) {
+                    $this->notificationService->notifyUser(
+                        $patientUser->id ,
+                        "تم الغاء موعدك لسبب طارئ",
+                        "نعتذر بشدة , ان موعدك الذي تم حجزه قد الغي بسبب ظرف طارئ , تفضل بحجز موعد اخر يناسبك",
+                        [
+                            'student name' => $student->user->name['en'],
+                            'date' => $appointment->date,
+                            'time' => $appointment->time
+                        ]
+                    );
+                }
+            }
+            //Delete these appointments
+            Appointment::whereIn('id', $appointments->pluck('id'))->delete();
+
             return response()->json([
                 'status' => 'deleted success',
             ]);
@@ -218,7 +245,7 @@ class StudentController extends Controller
                     $stage_id = $appointment->request->stage_id;
                     return [
                         'appointment_id' => $appointment->id,
-                        'patient_name' => $appointment->request->patient->user->name,//here
+                        'patient_name' => $appointment->request->patient->user->name ?? null,//here
                         'time' => Carbon::createFromFormat('H:i:s', $appointment->time)->format('g:i A'),
                         'stage_name' => Stage::find($stage_id)->name['en'],
                     ];})->values()
@@ -256,9 +283,9 @@ class StudentController extends Controller
             if ($appt->session && $appt->session->images) {
                 foreach ($appt->session->images as $img) {
                     if ($img->type === 'before-treatment')
-                        $beforeImages[] = $img->image_url;
+                        $beforeImages[] = '/storage/'. $img->image_url;
                     elseif ($img->type === 'after-treatment')
-                        $afterImages[] = $img->image_url;
+                        $afterImages[] = '/storage/'.  $img->image_url;
                 }
             }
         }
@@ -279,8 +306,8 @@ class StudentController extends Controller
             'status' => 'success',
             'patient_id' => $appointment->request->patient_id, //here
             'previous_description' => $previousDescription,
-            'x_ray' => $x_ray->image_url,
-            'real_image' => $real_image->image_url,
+            'x_ray' => '/storage/'.$x_ray->image_url,
+            'real_image' =>'/storage/'. $real_image->image_url,
             'before_images' => $beforeImages,
             'after_images' => $afterImages
         ]);
@@ -300,7 +327,9 @@ class StudentController extends Controller
             'height' => $patient->height,
             'weight' => $patient->weight,
             'diseases' => $patient->diseases->pluck('id'),
-            'medication' => $patient->medications->pluck('image_url')
+            'medication' => $patient->medications->map(function ($med) {
+                return asset('storage/' . $med->image_url);
+            }),
         ]);
     }
 
@@ -425,7 +454,7 @@ class StudentController extends Controller
             ->with([
                 'session',
                 'request.stage',
-                'patient.user'
+                'request.patient.user'
             ])
             ->has('session') //
             ->get();
@@ -447,7 +476,7 @@ class StudentController extends Controller
         ];
 
         $pdf = Pdf::loadView('pdf.portfolio', $data);
-        $filename = 'portfolio_' . Str::slug($user->name ?? 'Unknown') . '.pdf';
+        $filename = 'portfolio_' . Str::slug($user->name['en'] ?? 'Unknown') . '.pdf';
         $relativePath = 'public/portfolios/' . $filename;
         $storagePath = storage_path('app/' . $relativePath);
 
@@ -459,7 +488,7 @@ class StudentController extends Controller
 
         return response()->json([
             'message' => 'PDF saved successfully.',
-            'url' =>  asset('portfolios/' . $filename),
+            'url' =>  asset('/storage/portfolios/' . $filename),
         ]);
     }
 
@@ -801,13 +830,13 @@ class StudentController extends Controller
 
                         'session_images' => $session->images->map(function ($image) {
                             return [
-                                'image_url' => $image->image_url,
+                                'image_url' => '/storage/'.$image->image_url,
                                 'type' => $image->type,
                             ];
                         })->values(),
                         'radiology_images' => optional($request->radiologyImages)->map(function ($image) {
                             return [
-                                'image_url' => $image->image_url,
+                                'image_url' => '/storage/'. $image->image_url,
                                 'type' => $image->type,
                             ];
                         })->values(),

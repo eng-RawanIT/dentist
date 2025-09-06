@@ -57,7 +57,7 @@ class ArchiveController extends Controller
                     'name' => $student->user->name[$lang] ?? null,
                     'year' => __('student_year.' . $student->year, [], $lang),
                     'stage_name' => $stage->name[$lang] ?? null,
-                    'profile_image' => $student->profile_image_url,
+                    'profile_image' => '/storage/'.$student->profile_image_url,
                     'stage_id' => $stage->id,
                     'average_evaluation' => $avgEvaluation ? round($avgEvaluation, 2) : null,
                 ];
@@ -153,11 +153,11 @@ class ArchiveController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'session_description' => optional($firstSession)->description[$lang],
+            'session_description' => $firstSession->description[$lang] ?? null,
             'appointment_dates' => $appointmentDetails,
-            'radiology_images' => $radiologyImages,
-            'before_images' => $beforeImages,
-            'after_images' => $afterImages,
+            'radiology_images' => '/storage/'. $radiologyImages,
+            'before_images' => '/storage/'.$beforeImages,
+            'after_images' => '/storage/'. $afterImages,
         ]);
     }
 }
