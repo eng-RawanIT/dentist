@@ -37,11 +37,17 @@ class AdmissionController extends Controller
         $result = $grouped->map(function ($sessions, $stageId) {
             $stageName = Stage::find($stageId)->name['en'];
             $averageScore = $sessions->pluck('evaluation_score')->filter()->avg();
+            $requests = PatientRequest::all()->count();
+            $assignRequests = PatientRequest::all()->where('status','processed')->count();
+            $unassignRequests = PatientRequest::all()->where('status','under processing')->count();
             return [
                 'stage_id' => $stageId,
                 'stage_name' => $stageName,
                 'session_count' => $sessions->count(),
-                'average_score' => $averageScore ? round($averageScore, 2) : null
+                'average_score' => $averageScore ? round($averageScore, 2) : null,
+                'request_count' => $requests,
+                'assign_request_count' => $assignRequests,
+                'unassign_request_count' => $unassignRequests,
             ];
         })->values();
 

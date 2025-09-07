@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\AvailableAppointment;
 use App\Models\MedicationImage;
 use App\Models\Patient;
+use App\Models\RadiologyImage;
 use App\Services\NotificationService;
 use App\Models\PatientRequest;
 use App\Models\PracticalSchedule;
@@ -67,7 +68,7 @@ class PatientController extends Controller
                     'image_url' => $path
                 ]);
                 $storedImages[] = [
-                    'url' => asset('storage/' . $path),
+                    'url' => asset('/storage/' . $path),
                     'data' => $medicationImage
                 ];
             }
@@ -130,7 +131,7 @@ class PatientController extends Controller
                 'id' => $student->id,
                 'name' => $student->user->name[$lang],
                 'year' => __('student_year.' . $student->year, [], $lang),
-                'profile_image' => $student->profile_image_url,
+                'profile_image' => '/storage/student_profiles/'.$student->profile_image_url,
                 'case_count' => $caseCount,
                 'avg_evaluation' => $avgEvaluation ? round($avgEvaluation, 2) : null,
             ];
@@ -150,80 +151,76 @@ class PatientController extends Controller
 
     public function requestStatus(Request $request)
     {
-        // for translation
         $lang = $request->header('Accept-Language', app()->getLocale());
 
         $patient = Patient::where('user_id', Auth::id())->firstOrFail();
-
-        // Get the latest patient request
         $latestRequest = $patient->patientRequests()->latest()->first();
 
-        // Case 1: No request yet
-        if ($latestRequest->complete == 1) {
+        // Case 1: No request yet OR last request completed
+        if (!$latestRequest || $latestRequest->complete) {
             return response()->json([
                 'id' => 1,
                 'status' => 'Please visit the radiology department first.',
             ]);
         }
 
-        // Case 2: Request is under processing
-        if ($latestRequest->complete == 0 && $latestRequest->status === 'under processing') {
+        // Case 2: Request under processing
+        if ($latestRequest->status === 'under processing') {
             return response()->json([
                 'id' => 2,
                 'status' => 'Your request is currently under processing.',
             ]);
         }
 
-        // Case 3: Request is processed — show eligible students
-        if ($latestRequest->complete == 0 && $latestRequest->status === 'processed') {
+        // Case 3: Request processed
+        if ($latestRequest->status === 'processed') {
             $stageId = $latestRequest->stage_id;
-
-            // Get required case count for this stage
-            $stage = Stage::find($stageId);
+            $stage = Stage::findOrFail($stageId);
             $requiredCaseCount = $stage->required_case_count;
 
-            // Check if this request already has an appointment (اذا كان عم يسجل اول مرة فحيطلع ليستت الطلاب و اما المرات الجاية خلص الطالب صار ثابت)
-            $existingAppointment = $latestRequest->appointments->first();
+            // ✅ If patient already assigned to a student
+            $existingAppointment = $latestRequest->appointments()->first();
             if ($existingAppointment) {
+                $student = $existingAppointment->student;
+
+                $avgEvaluation = $student->appointments
+                    ->pluck('session')
+                    ->pluck('evaluation_score')
+                    ->avg();
+
                 return response()->json([
                     'id' => 3,
-                    'status' => 'This is not the first appointment , its the same student.',
+                    'status' => 'This is not the first appointment, it’s the same student.',
                     'stage_id' => $stageId,
-                    'student_id' => $existingAppointment->student_id,
+                    'stage_name' => $stage->name[$lang] ?? null,
+                    'students' => [[
+                        'id' => $student->id,
+                        'name' => $student->user->name[$lang] ?? null,
+                        'year' => __('student_year.' . $student->year, [], $lang),
+                        'profile_image' => '/storage/student_profiles/'.$student->profile_image_url,
+                        'avg_evaluation' => $avgEvaluation ? round($avgEvaluation, 2) : null,
+                    ]],
                 ]);
             }
 
-            $years = PracticalSchedule::where('stage_id', $stageId)
-                ->pluck('year')
-                ->unique()
-                ->toArray();
-
-            $regularStudentIds = Student::whereIn('year', $years)
-                ->pluck('id');
-
-            $reinternshipStudentIds = ReInternship::where('stage_id', $stageId)
+            // ✅ Otherwise: Show eligible students
+            $years = PracticalSchedule::where('stage_id', $stageId)->pluck('year')->unique();
+            $regularStudentIds = Student::whereIn('year', $years)->pluck('id');
+            $reInternshipIds = ReInternship::where('stage_id', $stageId)
                 ->where('complete', false)
                 ->pluck('student_id');
 
-            // Merge both sets of student IDs (no duplicates)
-            $allStudentIds = $regularStudentIds
-                ->merge($reinternshipStudentIds)
-                ->unique();
+            $allStudentIds = $regularStudentIds->merge($reInternshipIds)->unique();
 
             $students = Student::whereIn('id', $allStudentIds)
-                ->with([
-                    'user:id,name',
-                    'appointments.request',
-                    'appointments.session'
-                ])
+                ->with(['user:id,name', 'appointments.request', 'appointments.session'])
                 ->get();
 
-            // Map each student with case count and average evaluation
-            $filteredStudents = $students->map(function ($student) use ($stageId,$lang) {
-                // Count requests in this stage (through appointments)
-                $caseCount = $student->appointments->filter(function ($appointment) use ($stageId,$lang) {
-                    return $appointment->request->stage_id == $stageId;
-                })->unique('request.id')->count();
+            $filteredStudents = $students->map(function ($student) use ($stageId, $requiredCaseCount, $lang) {
+                $caseCount = $student->appointments
+                    ->filter(fn($appt) => $appt->request->stage_id == $stageId)
+                    ->unique('request.id')
+                    ->count();
 
                 $avgEvaluation = $student->appointments
                     ->pluck('session')
@@ -232,29 +229,26 @@ class PatientController extends Controller
 
                 return [
                     'id' => $student->id,
-                    'name' => $student->user->name[$lang],
+                    'name' => $student->user->name[$lang] ?? null,
                     'year' => __('student_year.' . $student->year, [], $lang),
-                    'profile_image' => $student->profile_image_url,
+                    'profile_image' => '/storage/student_profiles/'.$student->profile_image_url,
                     'case_count' => $caseCount,
                     'avg_evaluation' => $avgEvaluation ? round($avgEvaluation, 2) : null,
                 ];
             })
-                ->filter(function ($student) use ($requiredCaseCount) {
-                    return $student['case_count'] <= $requiredCaseCount;
-                })
-                ->sortBy('case_count') // Sort by ascending number
+                ->filter(fn($student) => $student['case_count'] <= $requiredCaseCount)
+                ->sortBy('case_count')
                 ->values();
 
             return response()->json([
                 'id' => 3,
                 'status' => 'success',
                 'stage_id' => $stageId,
-                'stage_name' => $stage->name[$lang],
+                'stage_name' => $stage->name[$lang] ?? null,
                 'students' => $filteredStudents,
             ]);
         }
     }
-
 
 
     public function viewAvailableAppointments(Request $request)
@@ -276,6 +270,7 @@ class PatientController extends Controller
             ->orderBy('time')
             ->get();
 
+
         // Group by date
         $groupedByDate = $availableAppointments->groupBy('date');
 
@@ -284,9 +279,12 @@ class PatientController extends Controller
 
         // Get dates for the next occurrence of each day
         $nextWeekDays = $weekDays->mapWithKeys(function ($day) {
-            $date = Carbon::now()->next($day);
+            $today = Carbon::today();
+            $nextDay = Carbon::now()->next($day);
+            $date = $today->englishDayOfWeek === $day ? $today : $nextDay;
             return [$day => $date->format('Y-m-d')];
         });
+
 
         // Build the response structure for all days
         $response = $weekDays->map(function ($day) use ($groupedByDate, $nextWeekDays, $lang) {
@@ -336,17 +334,33 @@ class PatientController extends Controller
 
         $student = Student::find($available->student_id);
 
-        // Create the official appointment
-        $appointment = Appointment::create([
-            'student_id' => $student->id,
-            'date'       => $available->date,
-            'time'       => $available->time,
-            'request_id' => $patient->patientRequests()
-                ->where('stage_id', $available->stage_id)
-                ->where('status', 'processed')
-                ->orderByDesc('id')
-                ->value('id'), // link to request if exists
-        ]);
+        //oral medicine didnt need request
+        if($available->stage_id == 3){
+            $req = PatientRequest::create([
+                'patient_id' => $patient->id,
+                'stage_id' => 3,
+                'status' => 'processed',
+            ]);
+            Appointment::create([
+                'student_id' => $student->id,
+                'date'       => $available->date,
+                'time'       => $available->time,
+                'request_id' => $req->id
+            ]);
+        }
+        else {
+            // Create the official appointment
+            $appointment = Appointment::create([
+                'student_id' => $student->id,
+                'date' => $available->date,
+                'time' => $available->time,
+                'request_id' => $patient->patientRequests()
+                    ->where('stage_id', $available->stage_id)
+                    ->where('status', 'processed')
+                    ->orderByDesc('id')
+                    ->value('id'), // link to request if exists
+            ]);
+        }
 
         $this->notificationService->notifyUser(
             $student->user->id ,

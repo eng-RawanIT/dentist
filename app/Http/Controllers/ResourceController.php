@@ -70,12 +70,20 @@ class ResourceController extends Controller
 
         $resources = Resources::where('owner_student_id', $user->student->id)->get();
 
+        // تعديل قيمة image_path قبل الإرجاع
+        $resources->transform(function ($resource) {
+            if ($resource->image_path) {
+                $resource->image_path = '/storage/' . $resource->image_path;
+            }
+            return $resource;
+        });
 
         return response()->json([
             'status' => 'success',
             'resources' => $resources
         ]);
     }
+
 
     //show all resources i requested
     public function showRequestedResources()
@@ -89,6 +97,14 @@ class ResourceController extends Controller
         $requests = Resources::where('booked_by_student_id', $user->student->id)
             ->with(['owner'])
             ->get();
+
+        // تعديل قيمة image_path
+        $requests->transform(function ($resource) {
+            if ($resource->image_path) {
+                $resource->image_path = '/storage/' . $resource->image_path;
+            }
+            return $resource;
+        });
 
         return response()->json([
             'status' => 'success',

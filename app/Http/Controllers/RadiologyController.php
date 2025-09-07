@@ -51,7 +51,7 @@ class RadiologyController extends Controller
 
             $radiologyImages[] = RadiologyImage::create([
                 'request_id' => $req->id,
-                'image_url'  => $path,
+                'image_url'  => '/storage/'.$path,
                 'type'       => $request->type[$index], // match each image with its type
             ]);
         }

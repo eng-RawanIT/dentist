@@ -57,7 +57,7 @@ class ArchiveController extends Controller
                     'name' => $student->user->name[$lang] ?? null,
                     'year' => __('student_year.' . $student->year, [], $lang),
                     'stage_name' => $stage->name[$lang] ?? null,
-                    'profile_image' => '/storage/'.$student->profile_image_url,
+                    'profile_image' => '/storage/student_profiles/'.$student->profile_image_url,
                     'stage_id' => $stage->id,
                     'average_evaluation' => $avgEvaluation ? round($avgEvaluation, 2) : null,
                 ];
@@ -119,7 +119,7 @@ class ArchiveController extends Controller
         // Radiology images from the parent request
         $radiologyImages = $treatmentRequest->radiologyImages->map(function ($image) {
             return [
-                'url' => asset('storage/' . $image->image_url),
+                'url' => asset('/storage/' . $image->image_url),
             ];
         });
 
@@ -136,7 +136,7 @@ class ArchiveController extends Controller
         $beforeImages = $allSessions->flatMap(function ($session) {
             return $session->images->where('type', 'before-treatment')->map(function ($img) {
                 return [
-                    'url' => asset('storage/' . $img->image_url),
+                    'url' => asset('/storage/' . $img->image_url),
                     'type' => 'before'
                 ];
             });
@@ -145,7 +145,7 @@ class ArchiveController extends Controller
        $afterImages = $allSessions->flatMap(function ($session) {
             return $session->images->where('type', 'after-treatment')->map(function ($img) {
                 return [
-                    'url' => asset('storage/' . $img->image_url),
+                    'url' => asset('/storage/' . $img->image_url),
                     'type' => 'after'
                 ];
             });
@@ -155,9 +155,9 @@ class ArchiveController extends Controller
             'status' => 'success',
             'session_description' => $firstSession->description[$lang] ?? null,
             'appointment_dates' => $appointmentDetails,
-            'radiology_images' => '/storage/'. $radiologyImages,
-            'before_images' => '/storage/'.$beforeImages,
-            'after_images' => '/storage/'. $afterImages,
+            'radiology_images' =>  $radiologyImages,
+            'before_images' => $beforeImages,
+            'after_images' =>  $afterImages,
         ]);
     }
 }

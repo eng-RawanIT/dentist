@@ -9,7 +9,7 @@ class PatientRequest extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['patient_id', 'status'];
+    protected $fillable = ['patient_id','stage_id', 'status'];
 
     protected $table = 'requests';
 

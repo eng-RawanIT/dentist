@@ -306,10 +306,10 @@ class StudentController extends Controller
             'status' => 'success',
             'patient_id' => $appointment->request->patient_id, //here
             'previous_description' => $previousDescription,
-            'x_ray' => '/storage/'.$x_ray->image_url,
-            'real_image' =>'/storage/'. $real_image->image_url,
-            'before_images' => $beforeImages,
-            'after_images' => $afterImages
+            'x_ray' => optional('/storage/'.$x_ray)->image_url ?? null,
+            'real_image' =>optional('/storage/'. $real_image)->image_url ?? null,
+            'before_images' =>  $beforeImages,
+            'after_images' =>  $afterImages
         ]);
     }
 
@@ -438,7 +438,7 @@ class StudentController extends Controller
         return response()->json([
             'student_id' => $student->id,
             'name' => $user->name['en'],
-            'profile_image_url' => $student->profile_image_url,
+            'profile_image_url' =>'/storage/student_profiles/'.$student->profile_image_url,
             'year' => $student->year,
             'overall_grade' => $overallGrade,
             'stages' => array_values($stagesData),
@@ -469,7 +469,7 @@ class StudentController extends Controller
         $data = [
             'student_id' => $student->id,
             'name' => $user->name['en'] ?? 'N/A',
-            'profile_image_url' => $student->profile_image_url,
+            'profile_image_url' => '/storage/student_profiles/'.$student->profile_image_url,
             'year' => $student->year,
             'overall_grade' => $overallGrade ?? 0.0,
             'stages' => array_values($stagesData),
@@ -706,7 +706,9 @@ class StudentController extends Controller
                     'appropriate_rating' => $content->appropriate_rating,
                     'published_at' => $content->published_at,
                     'supervisor_name' => $content->supervisor->name ?? 'N/A',
-                    'images' => $content->images->pluck('image_url')->toArray(),
+                    'images' => $content->images->map(function ($image) {
+                        return '/storage/' . $image->image_url;
+                    })->toArray(),
                 ];
             }
             $formattedStages[] = [

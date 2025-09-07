@@ -27,7 +27,6 @@ class SupervisorController extends Controller
 
     public function storeEducationalContent(Request $request)
     {
-
         $request->validate([
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
@@ -46,12 +45,10 @@ class SupervisorController extends Controller
             return response()->json(['message' => 'Unauthorized. Only supervisors can add educational content related to sessions.'], 403);
         }
 
-
         $stage = Stage::find($request->stage_id);
         if (!$stage) {
             return response()->json(['message' => 'Stage not found.'], 404);
         }
-
 
         $contentData = [
             'supervisor_id' => Auth::id(),
@@ -72,8 +69,8 @@ class SupervisorController extends Controller
             $path = $request->file('file')->store('educational_files', 'public');
             $contentData['file_path'] = $path;
         }
-        $content = EducationalContent::create($contentData);
 
+        $content = EducationalContent::create($contentData);
 
         if ($request->type === 'article' && $request->hasFile('images')) {
             foreach ($request->file('images') as $image) {
@@ -86,22 +83,51 @@ class SupervisorController extends Controller
         } elseif ($request->hasFile('images') && $request->type !== 'article') {
             return response()->json(['message' => 'Multiple images are only allowed for "article" type content. Use "file" for single image/pdf upload.'], 400);
         }
-        $content->load('images');
-        $content->load('stage');
+
+        $content->load('images', 'stage');
+
+        // تعديل المسارات قبل الإرجاع
+        if ($content->file_path) {
+            $content->file_path = '/storage/' . $content->file_path;
+        }
+
+        $content->images->transform(function ($image) {
+            $image->image_url = '/storage/' . $image->image_url;
+            return $image;
+        });
 
         return response()->json([
             'status' => 'success',
             'message' => 'Educational content created successfully.',
             'content' => $content
         ], 201);
-
     }
+
 
     public function myEducationalContents()
     {
-        $contents = EducationalContent::where('supervisor_id', Auth::id())->with('images','stage')->get();
-        return response()->json(['status' => 'success', 'contents' => $contents]);
+        $contents = EducationalContent::where('supervisor_id', Auth::id())
+            ->with('images', 'stage')
+            ->get();
+
+        // تعديل الصور والمسارات
+        $contents->transform(function ($content) {
+            if ($content->file_path) {
+                $content->file_path = '/storage/' . $content->file_path;
+            }
+            $content->images->transform(function ($image) {
+                $image->image_url = '/storage/' . $image->image_url;
+                return $image;
+            });
+            return $content;
+        });
+
+        return response()->json([
+            'status' => 'success',
+            'contents' => $contents
+        ]);
     }
+
 
     public function deleteContent($id)
     {
@@ -192,8 +218,20 @@ class SupervisorController extends Controller
             'patient_id' => $session->appointment->request->patient->id,
             'description' => $session->description['en'],
             'radiology_image' => '/storage/'.$session->appointment->request->radiologyImages()->first()?->image_url,
-            'before_images' => $session->images->where('type', 'before-treatment')->pluck('image_url'),
-            'after_images' => $session->images->where('type', 'after-treatment')->pluck('image_url'),
+            'before_images' => $session->images
+                ->where('type', 'before-treatment')
+                ->map(function ($image) {
+                    return '/storage/' . $image->image_url;
+                })
+                ->values(),
+
+            'after_images' => $session->images
+                ->where('type', 'after-treatment')
+                ->map(function ($image) {
+                    return '/storage/' . $image->image_url;
+                })
+                ->values(),
+
         ]);
     }
 
@@ -267,9 +305,23 @@ class SupervisorController extends Controller
             'patient_name' => $session->appointment->request->patient->user->name ?? 'N/A',
             'patient_id' => $session->appointment->request->patient->id,
             'description' => $session->description['en'],
-            'radiology_image' => '/storage/'.$session->appointment->request->radiologyImages()->first()?->image_url,
-            'before_images' => $session->images->where('type', 'before-treatment')->pluck('image_url'),
-            'after_images' => $session->images->where('type', 'after-treatment')->pluck('image_url'),
+            'radiology_image' => optional($session->appointment->request->radiologyImages()->first())->image_url
+                ? '/storage/' . $session->appointment->request->radiologyImages()->first()->image_url
+                : null,
+            'before_images' => $session->images
+                ->where('type', 'before-treatment')
+                ->map(function ($image) {
+                    return '/storage/' . $image->image_url;
+                })
+                ->values(),
+
+            'after_images' => $session->images
+                ->where('type', 'after-treatment')
+                ->map(function ($image) {
+                    return '/storage/' . $image->image_url;
+                })
+                ->values(),
+
         ]);
     }
 
@@ -331,7 +383,7 @@ class SupervisorController extends Controller
             return [
                 'student_id' => $student->id,
                 'name' => $student->user->name['en'],
-                'profile_image_url' => $student->profile_image_url,
+                'profile_image_url' =>'storage/student_profiles/'. $student->profile_image_url,
                 'year' => $student->year,
                 'group_number' => $student->pivot->group_number,
 //                'stage_name' => $schedule->stage->name,
@@ -476,7 +528,7 @@ class SupervisorController extends Controller
 
         return response()->json([
             'message' => 'PDF report generated successfully.',
-            'download_url' => asset("storage/{$filename}")
+            'download_url' => asset("/storage/{$filename}")
         ]);
     }
 
